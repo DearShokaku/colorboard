@@ -77,20 +77,43 @@ import { loadHistory, addToHistory, clearHistory as clearHistoryStorage } from '
 const currentGradient = ref(generateRandomGradient())
 const history = ref(loadHistory())
 let isFirstLoad = true
+let debounceTimer = null
+const DEBOUNCE_DELAY = 800
+
+function debouncedAddToHistory() {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+  }
+  debounceTimer = setTimeout(() => {
+    history.value = addToHistory(currentGradient.value, history.value)
+    debounceTimer = null
+  }, DEBOUNCE_DELAY)
+}
+
+function immediateAddToHistory() {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
+  history.value = addToHistory(currentGradient.value, history.value)
+}
 
 function generateRandom() {
   currentGradient.value = generateRandomGradient()
+  if (!isFirstLoad) {
+    immediateAddToHistory()
+  }
 }
 
 function updateGradient(newGradient) {
   currentGradient.value = newGradient
 }
 
-function addCurrentToHistory() {
-  history.value = addToHistory(currentGradient.value, history.value)
-}
-
 function applyHistory(item) {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
   const { timestamp, ...gradientData } = item
   currentGradient.value = gradientData
 }
@@ -103,7 +126,7 @@ watch(
   () => currentGradient.value,
   () => {
     if (!isFirstLoad) {
-      addCurrentToHistory()
+      debouncedAddToHistory()
     }
     isFirstLoad = false
   },
